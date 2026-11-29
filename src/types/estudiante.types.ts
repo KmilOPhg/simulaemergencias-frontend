@@ -14,3 +14,9 @@ export type EstudiantesPaginados = ListaPaginada<Estudiante>;
 export type EstudiantesDeGrupo = EstudiantesPaginados & {
   grupo: Grupo;
 };
+
+export type EstudianteUpdate = {
+  nombres: string;
+  apellidos: string;
+  grupoId: number;
+};

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Search, Users } from "lucide-react";
+import { toast } from "sonner";
 import { ConsultaShell } from "../../components/consulta/ConsultaShell";
 import { PageHeader } from "../../components/consulta/PageHeader";
 import { Cargando } from "../../components/consulta/Cargando";
@@ -7,19 +8,26 @@ import { EstadoVacio } from "../../components/consulta/EstadoVacio";
 import { EstadoError } from "../../components/consulta/EstadoError";
 import { CampoError } from "../../components/consulta/CampoError";
 import { PaginacionSimple } from "../../components/PaginacionSimple";
+import { ConfirmacionModal } from "../../components/consulta/ConfirmacionModal";
 import { EstudiantesService } from "../../services/estudiantes.service";
 import { GruposService } from "../../services/grupos.service";
 import { extractErrorMessage } from "../../utils/extractErrorMessage";
 import { validarCodigoUnico } from "../../utils/codigo.utils";
 import { nombreEstudiante } from "../../utils/estudiante.utils";
+import { useAuth } from "../../hooks/useAuth";
+import { PERMISOS } from "../../constants/permisos.constants";
 import type { Estudiante } from "../../types/estudiante.types";
 import type { Grupo } from "../../types/grupo.types";
+import { ModalEditarEstudiante } from "./ModalEditarEstudiante";
 
 const LIMITE = 20;
 const selectClass =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand";
 
 export const EstudiantesPage: React.FC = () => {
+  const { tienePermiso } = useAuth();
+  const puedeEditar = tienePermiso(PERMISOS.ESTUDIANTES_ACTUALIZAR);
+  const puedeEliminar = tienePermiso(PERMISOS.ESTUDIANTES_ELIMINAR);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
   const [pagina, setPagina] = useState(1);
@@ -33,6 +41,9 @@ export const EstudiantesPage: React.FC = () => {
   const [busquedaActiva, setBusquedaActiva] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
+  const [editando, setEditando] = useState<Estudiante | null>(null);
+  const [eliminando, setEliminando] = useState<Estudiante | null>(null);
+  const [eliminandoCarga, setEliminandoCarga] = useState(false);
 
   const cargarListado = useCallback(async (paginaCargar: number, grupoSeleccionado: string) => {
     setLoading(true);
@@ -114,6 +125,63 @@ export const EstudiantesPage: React.FC = () => {
     void cargarListado(1, valor);
   };
 
+  const aplicarActualizacion = (actualizado: Estudiante) => {
+    if (busquedaActiva) {
+      setResultadoBusqueda(actualizado);
+      return;
+    }
+    if (grupoId && String(actualizado.grupo.id) !== grupoId) {
+      void cargarListado(pagina, grupoId);
+      return;
+    }
+    setEstudiantes((prev) => prev.map((item) => (item.id === actualizado.id ? actualizado : item)));
+  };
+
+  const confirmarEliminacion = async () => {
+    if (!eliminando) return;
+    setEliminandoCarga(true);
+    try {
+      await EstudiantesService.eliminar(eliminando.id);
+      toast.success("Estudiante eliminado del listado.");
+      setEliminando(null);
+      if (busquedaActiva) {
+        setResultadoBusqueda(null);
+        setBusquedaActiva(false);
+        setCodigo("");
+      }
+      const siguiente = !busquedaActiva && estudiantes.length === 1 && pagina > 1 ? pagina - 1 : pagina;
+      await cargarListado(siguiente, grupoId);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "No se pudo eliminar el estudiante."));
+    } finally {
+      setEliminandoCarga(false);
+    }
+  };
+
+  const accionesDe = (estudiante: Estudiante) =>
+    puedeEditar || puedeEliminar ? (
+      <div className="flex flex-wrap gap-2">
+        {puedeEditar && (
+          <button
+            type="button"
+            onClick={() => setEditando(estudiante)}
+            className="rounded-full bg-slate-100 px-3 py-1.5 text-[13px] font-medium text-brand hover:bg-brand-soft"
+          >
+            Editar
+          </button>
+        )}
+        {puedeEliminar && (
+          <button
+            type="button"
+            onClick={() => setEliminando(estudiante)}
+            className="rounded-full bg-red-50 px-3 py-1.5 text-[13px] font-medium text-red-700 hover:bg-red-100"
+          >
+            Eliminar
+          </button>
+        )}
+      </div>
+    ) : null;
+
   const filas = busquedaActiva && resultadoBusqueda ? [resultadoBusqueda] : estudiantes;
   const sinCoincidencias = busquedaActiva && !resultadoBusqueda && !errorCarga;
   const grupoSinEstudiantes = !busquedaActiva && !loading && total === 0 && Boolean(grupoId);
@@ -122,7 +190,7 @@ export const EstudiantesPage: React.FC = () => {
     <ConsultaShell>
       <PageHeader
         title="Estudiantes"
-        description="Consulta el listado institucional y busca un participante por su código único."
+        description="Consulta el listado institucional, corrige los datos de un participante o retíralo del listado activo."
       />
 
       <section className="rounded-2xl border border-slate-200 bg-white px-4 py-4 sm:px-5 mb-4 shadow-sm">
@@ -248,6 +316,7 @@ export const EstudiantesPage: React.FC = () => {
                 <p className="text-sm text-slate-600">
                   {estudiante.grupo.codigo} · {estudiante.grupo.nombre}
                 </p>
+                <div className="mt-2">{accionesDe(estudiante)}</div>
               </li>
             ))}
           </ul>
@@ -265,6 +334,11 @@ export const EstudiantesPage: React.FC = () => {
                   <th scope="col" className="px-5 py-3 font-medium">
                     Grupo
                   </th>
+                  {(puedeEditar || puedeEliminar) && (
+                    <th scope="col" className="px-5 py-3 font-medium text-right">
+                      Acciones
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -275,6 +349,9 @@ export const EstudiantesPage: React.FC = () => {
                     <td className="px-5 py-3 text-slate-600">
                       {estudiante.grupo.codigo} · {estudiante.grupo.nombre}
                     </td>
+                    {(puedeEditar || puedeEliminar) && (
+                      <td className="px-5 py-3 text-right">{accionesDe(estudiante)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -290,6 +367,28 @@ export const EstudiantesPage: React.FC = () => {
           )}
         </section>
       )}
+      {editando && (
+        <ModalEditarEstudiante
+          estudiante={editando}
+          grupos={grupos}
+          onClose={() => setEditando(null)}
+          onActualizado={aplicarActualizacion}
+        />
+      )}
+      <ConfirmacionModal
+        abierto={Boolean(eliminando)}
+        titulo="Eliminar estudiante"
+        descripcion={
+          eliminando
+            ? `${nombreEstudiante(eliminando)} dejará de aparecer en el listado. Las verificaciones ya registradas se conservan y dejan de contarse.`
+            : ""
+        }
+        confirmar="Eliminar"
+        peligro
+        cargando={eliminandoCarga}
+        onCerrar={() => setEliminando(null)}
+        onConfirmar={() => void confirmarEliminacion()}
+      />
     </ConsultaShell>
   );
 };

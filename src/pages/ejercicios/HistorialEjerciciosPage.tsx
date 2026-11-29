@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { History, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { ConsultaShell } from "../../components/consulta/ConsultaShell";
 import { PageHeader } from "../../components/consulta/PageHeader";
 import { Cargando } from "../../components/consulta/Cargando";
 import { EstadoVacio } from "../../components/consulta/EstadoVacio";
 import { EstadoError } from "../../components/consulta/EstadoError";
 import { PaginacionSimple } from "../../components/PaginacionSimple";
+import { ConfirmacionModal } from "../../components/consulta/ConfirmacionModal";
 import { ResultadosService } from "../../services/resultados.service";
+import { EjerciciosService } from "../../services/ejercicios.service";
 import { extractErrorMessage } from "../../utils/extractErrorMessage";
 import { formatearFechaCorta } from "../../utils/formato";
 import { TIPOS_ESCENARIO, etiquetaEscenario, type TipoEscenario } from "../../constants/escenarios.constants";
@@ -22,6 +25,8 @@ const selectClass =
 export const HistorialEjerciciosPage: React.FC = () => {
   const { tienePermiso } = useAuth();
   const puedeCrear = tienePermiso(PERMISOS.EJERCICIOS_CREAR);
+  const puedeEditar = tienePermiso(PERMISOS.EJERCICIOS_ACTUALIZAR);
+  const puedeEliminar = tienePermiso(PERMISOS.EJERCICIOS_ELIMINAR);
   const puedeVerificar = tienePermiso(PERMISOS.VERIFICACIONES_REGISTRAR);
   const [ejercicios, setEjercicios] = useState<EjercicioHistorial[]>([]);
   const [pagina, setPagina] = useState(1);
@@ -31,6 +36,8 @@ export const HistorialEjerciciosPage: React.FC = () => {
   const [error, setError] = useState("");
   const [tipoEscenario, setTipoEscenario] = useState<TipoEscenario | "">("");
   const [fecha, setFecha] = useState("");
+  const [aEliminar, setAEliminar] = useState<EjercicioHistorial | null>(null);
+  const [eliminando, setEliminando] = useState(false);
 
   const cargar = useCallback(async (paginaCargar: number, tipo: TipoEscenario | "" = tipoEscenario, dia = fecha) => {
     setLoading(true);
@@ -55,11 +62,27 @@ export const HistorialEjerciciosPage: React.FC = () => {
     void cargar(1);
   }, [cargar]);
 
+  const confirmarEliminacion = async () => {
+    if (!aEliminar) return;
+    setEliminando(true);
+    try {
+      await EjerciciosService.eliminar(aEliminar.id);
+      toast.success("Ejercicio eliminado correctamente.");
+      setAEliminar(null);
+      const siguiente = ejercicios.length === 1 && pagina > 1 ? pagina - 1 : pagina;
+      await cargar(siguiente, tipoEscenario, fecha);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "No se pudo eliminar el ejercicio."));
+    } finally {
+      setEliminando(false);
+    }
+  };
+
   return (
     <ConsultaShell>
       <PageHeader
         title="Historial de ejercicios"
-        description="Consulta los ejercicios anteriores y el avance guardado de cada uno. Esta consulta no modifica los registros."
+        description="Consulta los ejercicios anteriores, corrige sus datos o elimínalos junto con las verificaciones de ese ejercicio."
         actions={
           puedeCrear ? (
             <Link
@@ -157,6 +180,16 @@ export const HistorialEjerciciosPage: React.FC = () => {
                     <Link to={`/ejercicios/${ejercicio.id}`} className="text-sm font-medium text-brand">
                       Ver detalle
                     </Link>
+                    {puedeEditar && (
+                      <Link to={`/ejercicios/${ejercicio.id}/editar`} className="text-sm font-medium text-brand">
+                        Editar
+                      </Link>
+                    )}
+                    {puedeEliminar && (
+                      <button type="button" onClick={() => setAEliminar(ejercicio)} className="text-sm font-medium text-red-700">
+                        Eliminar
+                      </button>
+                    )}
                     {puedeVerificar && (
                       <Link to={`/resultados?ejercicioId=${ejercicio.id}`} className="text-sm font-medium text-brand">
                         Verificar
@@ -215,6 +248,23 @@ export const HistorialEjerciciosPage: React.FC = () => {
                         >
                           Ver detalle
                         </Link>
+                        {puedeEditar && (
+                          <Link
+                            to={`/ejercicios/${ejercicio.id}/editar`}
+                            className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-[13px] font-medium text-brand hover:bg-brand-soft"
+                          >
+                            Editar
+                          </Link>
+                        )}
+                        {puedeEliminar && (
+                          <button
+                            type="button"
+                            onClick={() => setAEliminar(ejercicio)}
+                            className="inline-flex items-center rounded-full bg-red-50 px-3 py-1.5 text-[13px] font-medium text-red-700 hover:bg-red-100"
+                          >
+                            Eliminar
+                          </button>
+                        )}
                         {puedeVerificar && (
                           <Link
                             to={`/resultados?ejercicioId=${ejercicio.id}`}
@@ -238,6 +288,20 @@ export const HistorialEjerciciosPage: React.FC = () => {
           </>
         )}
       </section>
+      <ConfirmacionModal
+        abierto={Boolean(aEliminar)}
+        titulo="Eliminar ejercicio"
+        descripcion={
+          aEliminar
+            ? `Se eliminará «${aEliminar.nombre}», sus grupos seleccionados y las verificaciones registradas en ese ejercicio.`
+            : ""
+        }
+        confirmar="Eliminar"
+        peligro
+        cargando={eliminando}
+        onCerrar={() => setAEliminar(null)}
+        onConfirmar={() => void confirmarEliminacion()}
+      />
     </ConsultaShell>
   );
 };

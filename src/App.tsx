@@ -25,6 +25,9 @@ const HistorialEjerciciosPage = lazy(() =>
 const NuevoEjercicioPage = lazy(() =>
   import("./pages/ejercicios/NuevoEjercicioPage").then((m) => ({ default: m.NuevoEjercicioPage }))
 );
+const EditarEjercicioPage = lazy(() =>
+  import("./pages/ejercicios/EditarEjercicioPage").then((m) => ({ default: m.EditarEjercicioPage }))
+);
 const DetalleEjercicioPage = lazy(() =>
   import("./pages/ejercicios/DetalleEjercicioPage").then((m) => ({ default: m.DetalleEjercicioPage }))
 );
@@ -106,6 +109,10 @@ const App: React.FC = () => {
           <Route
             path="/ejercicios/nuevo"
             element={rutaProtegida(<NuevoEjercicioPage />, PERMISOS.EJERCICIOS_CREAR)}
+          />
+          <Route
+            path="/ejercicios/:id/editar"
+            element={rutaProtegida(<EditarEjercicioPage />, PERMISOS.EJERCICIOS_ACTUALIZAR)}
           />
           <Route
             path="/ejercicios/:id"

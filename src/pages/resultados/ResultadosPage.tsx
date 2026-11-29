@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search, Users } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmacionModal } from "../../components/consulta/ConfirmacionModal";
 import { ConsultaShell } from "../../components/consulta/ConsultaShell";
 import { PageHeader } from "../../components/consulta/PageHeader";
 import { Cargando } from "../../components/consulta/Cargando";
@@ -29,6 +30,7 @@ const selectClass =
 export const ResultadosPage: React.FC = () => {
   const { tienePermiso } = useAuth();
   const puedeRegistrar = tienePermiso(PERMISOS.VERIFICACIONES_REGISTRAR);
+  const puedeDesmarcar = tienePermiso(PERMISOS.VERIFICACIONES_ELIMINAR);
   const puedeSeleccionarGrupo = tienePermiso(PERMISOS.EJERCICIOS_SELECCIONAR_GRUPO);
   const puedeConsultarVerificaciones = tienePermiso(PERMISOS.VERIFICACIONES_CONSULTAR);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -48,6 +50,7 @@ export const ResultadosPage: React.FC = () => {
   const [cargandoGrupo, setCargandoGrupo] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [registrandoId, setRegistrandoId] = useState<number | null>(null);
+  const [aDesmarcar, setADesmarcar] = useState<Estudiante | null>(null);
   const [error, setError] = useState("");
 
   const ejercicio = useMemo(
@@ -251,6 +254,25 @@ export const ResultadosPage: React.FC = () => {
     }
   };
 
+  const desmarcar = async () => {
+    if (!aDesmarcar || !ejercicioId) return;
+    setRegistrandoId(aDesmarcar.id);
+    try {
+      await VerificacionesService.desmarcar(Number(ejercicioId), aDesmarcar.id);
+      setVerificados((prev) => {
+        const siguiente = new Set(prev);
+        siguiente.delete(aDesmarcar.id);
+        return siguiente;
+      });
+      toast.success("Verificación desmarcada. El estudiante vuelve a pendiente.");
+      setADesmarcar(null);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "No se pudo desmarcar la verificación."));
+    } finally {
+      setRegistrandoId(null);
+    }
+  };
+
   if (loading) {
     return (
       <ConsultaShell>
@@ -382,7 +404,16 @@ export const ResultadosPage: React.FC = () => {
                     {encontrado.codigoUnico} · {encontrado.grupo.codigo} · {encontrado.grupo.nombre}
                   </p>
                 </div>
-                {puedeRegistrar && (
+                {verificados.has(encontrado.id) && puedeDesmarcar ? (
+                  <button
+                    type="button"
+                    disabled={registrandoId === encontrado.id}
+                    onClick={() => setADesmarcar(encontrado)}
+                    className="inline-flex items-center justify-center rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-brand hover:bg-brand-soft disabled:bg-slate-200"
+                  >
+                    {registrandoId === encontrado.id ? "Quitando…" : "Desmarcar verificación"}
+                  </button>
+                ) : puedeRegistrar ? (
                   <button
                     type="button"
                     disabled={registrandoId === encontrado.id || verificados.has(encontrado.id)}
@@ -395,6 +426,8 @@ export const ResultadosPage: React.FC = () => {
                         ? "Registrando…"
                         : "Registrar verificación"}
                   </button>
+                ) : (
+                  <span className="text-sm text-slate-500">{verificados.has(encontrado.id) ? "Verificado" : "Pendiente"}</span>
                 )}
               </div>
             )}
@@ -431,7 +464,16 @@ export const ResultadosPage: React.FC = () => {
                         <p className="font-medium text-brand-dark">{nombreEstudiante(estudiante)}</p>
                         <p className="text-sm text-slate-500">{estudiante.codigoUnico}</p>
                       </div>
-                      {puedeRegistrar ? (
+                      {registrada && puedeDesmarcar ? (
+                        <button
+                          type="button"
+                          disabled={registrandoId === estudiante.id}
+                          onClick={() => setADesmarcar(estudiante)}
+                          className="self-start rounded-full bg-slate-100 px-3 py-1.5 text-[13px] font-medium text-brand hover:bg-brand-soft disabled:text-slate-400"
+                        >
+                          {registrandoId === estudiante.id ? "Quitando…" : "Desmarcar"}
+                        </button>
+                      ) : puedeRegistrar ? (
                         <button
                           type="button"
                           disabled={registrada || registrandoId === estudiante.id || !ejercicioId}
@@ -451,6 +493,19 @@ export const ResultadosPage: React.FC = () => {
           )}
         </>
       )}
+      <ConfirmacionModal
+        abierto={Boolean(aDesmarcar)}
+        titulo="Desmarcar verificación"
+        descripcion={
+          aDesmarcar
+            ? `${nombreEstudiante(aDesmarcar)} volverá a figurar como pendiente. Pendiente significa que no hay una verificación registrada, no que el estudiante esté ausente.`
+            : ""
+        }
+        confirmar="Desmarcar"
+        cargando={registrandoId === aDesmarcar?.id}
+        onCerrar={() => setADesmarcar(null)}
+        onConfirmar={() => void desmarcar()}
+      />
     </ConsultaShell>
   );
 };

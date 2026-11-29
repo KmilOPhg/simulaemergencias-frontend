@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, Search, Users } from "lucide-react";
+import { toast } from "sonner";
 import { ConsultaShell } from "../../components/consulta/ConsultaShell";
 import { PageHeader } from "../../components/consulta/PageHeader";
 import { Cargando } from "../../components/consulta/Cargando";
 import { EstadoVacio } from "../../components/consulta/EstadoVacio";
 import { EstadoError } from "../../components/consulta/EstadoError";
 import { ConsolidadoGrupos } from "../../components/consulta/ConsolidadoGrupos";
+import { ConfirmacionModal } from "../../components/consulta/ConfirmacionModal";
 import { EjerciciosService } from "../../services/ejercicios.service";
 import { ResultadosService } from "../../services/resultados.service";
 import { extractErrorMessage } from "../../utils/extractErrorMessage";
@@ -23,11 +25,15 @@ export const DetalleEjercicioPage: React.FC = () => {
   const { tienePermiso } = useAuth();
   const puedeVerificar = tienePermiso(PERMISOS.VERIFICACIONES_REGISTRAR);
   const puedeConsultarVerificaciones = tienePermiso(PERMISOS.VERIFICACIONES_CONSULTAR);
+  const puedeEditar = tienePermiso(PERMISOS.EJERCICIOS_ACTUALIZAR);
+  const puedeEliminar = tienePermiso(PERMISOS.EJERCICIOS_ELIMINAR);
   const [ejercicio, setEjercicio] = useState<EjercicioDetalle | null>(null);
   const [consolidado, setConsolidado] = useState<ConsolidadoEjercicio | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [noEncontrado, setNoEncontrado] = useState(false);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
 
   useEffect(() => {
     const cargar = async () => {
@@ -105,14 +111,33 @@ export const DetalleEjercicioPage: React.FC = () => {
         title={ejercicio.nombre}
         description={`${etiquetaEscenario(ejercicio.tipoEscenario)} · ${formatearFechaLarga(ejercicio.fecha)}`}
         actions={
-          puedeVerificar ? (
-            <Link
-              to={`/resultados?ejercicioId=${ejercicio.id}`}
-              className="inline-flex items-center rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Registrar verificaciones
-            </Link>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            {puedeEditar && (
+              <Link
+                to={`/ejercicios/${ejercicio.id}/editar`}
+                className="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-brand hover:bg-brand-soft"
+              >
+                Editar
+              </Link>
+            )}
+            {puedeEliminar && (
+              <button
+                type="button"
+                onClick={() => setConfirmarEliminar(true)}
+                className="inline-flex items-center rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+              >
+                Eliminar
+              </button>
+            )}
+            {puedeVerificar && (
+              <Link
+                to={`/resultados?ejercicioId=${ejercicio.id}`}
+                className="inline-flex items-center rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+              >
+                Registrar verificaciones
+              </Link>
+            )}
+          </div>
         }
       />
 
@@ -188,6 +213,27 @@ export const DetalleEjercicioPage: React.FC = () => {
           </ul>
         </section>
       )}
+      <ConfirmacionModal
+        abierto={confirmarEliminar}
+        titulo="Eliminar ejercicio"
+        descripcion={`Se eliminará «${ejercicio.nombre}», sus grupos seleccionados y las verificaciones registradas en ese ejercicio.`}
+        confirmar="Eliminar"
+        peligro
+        cargando={eliminando}
+        onCerrar={() => setConfirmarEliminar(false)}
+        onConfirmar={() => {
+          setEliminando(true);
+          void EjerciciosService.eliminar(ejercicio.id)
+            .then(() => {
+              toast.success("Ejercicio eliminado correctamente.");
+              navigate("/ejercicios");
+            })
+            .catch((err) => {
+              toast.error(extractErrorMessage(err, "No se pudo eliminar el ejercicio."));
+              setEliminando(false);
+            });
+        }}
+      />
     </ConsultaShell>
   );
 };

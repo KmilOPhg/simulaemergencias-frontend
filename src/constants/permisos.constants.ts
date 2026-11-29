@@ -16,10 +16,15 @@ export const PERMISOS = {
   ROLES_INHABILITAR: "roles.inhabilitar",
 
   ESTUDIANTES_CONSULTAR: "estudiantes.consultar",
+  ESTUDIANTES_ACTUALIZAR: "estudiantes.actualizar",
+  ESTUDIANTES_ELIMINAR: "estudiantes.eliminar",
   GRUPOS_CONSULTAR: "grupos.consultar",
   EJERCICIOS_CONSULTAR: "ejercicios.consultar",
   EJERCICIOS_CREAR: "ejercicios.crear",
+  EJERCICIOS_ACTUALIZAR: "ejercicios.actualizar",
+  EJERCICIOS_ELIMINAR: "ejercicios.eliminar",
   EJERCICIOS_SELECCIONAR_GRUPO: "ejercicios.seleccionarGrupo",
   VERIFICACIONES_REGISTRAR: "verificaciones.registrar",
   VERIFICACIONES_CONSULTAR: "verificaciones.consultar",
+  VERIFICACIONES_ELIMINAR: "verificaciones.eliminar",
 } as const;

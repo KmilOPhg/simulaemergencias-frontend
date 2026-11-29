@@ -31,6 +31,15 @@ export const EjerciciosService = {
     return data.data;
   },
 
+  actualizar: async (id: number, payload: EjercicioCreate): Promise<Ejercicio> => {
+    const { data } = await api.patch(`/ejercicios/${id}`, payload);
+    return data.data;
+  },
+
+  eliminar: async (id: number): Promise<void> => {
+    await api.delete(`/ejercicios/${id}`);
+  },
+
   listarGrupos: async (ejercicioId: number): Promise<GruposDelEjercicio> => {
     const { data } = await api.get(`/ejercicios/${ejercicioId}/grupos`);
     return data.data;

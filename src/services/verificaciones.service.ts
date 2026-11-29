@@ -24,4 +24,8 @@ export const VerificacionesService = {
     const { data } = await api.post(`/ejercicios/${ejercicioId}/verificaciones`, payload);
     return data.data;
   },
+
+  desmarcar: async (ejercicioId: number, estudianteId: number): Promise<void> => {
+    await api.delete(`/ejercicios/${ejercicioId}/verificaciones/${estudianteId}`);
+  },
 };
