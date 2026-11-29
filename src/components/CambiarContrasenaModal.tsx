@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { AuthService } from "../services/auth.service";
@@ -10,11 +11,21 @@ interface Props {
 }
 
 export const CambiarContrasenaModal: React.FC<Props> = ({ open, onClose }) => {
+  const tituloId = useId();
   const [passwordActual, setPasswordActual] = useState("");
   const [passwordNueva, setPasswordNueva] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [mostrar, setMostrar] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const alPulsarEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", alPulsarEscape);
+    return () => document.removeEventListener("keydown", alPulsarEscape);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -49,12 +60,21 @@ export const CambiarContrasenaModal: React.FC<Props> = ({ open, onClose }) => {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={cerrar}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={cerrar}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tituloId}
+        className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-5">
-          <h3 className="font-bold text-gray-900 text-[15px]">Cambiar contraseña</h3>
-          <button onClick={cerrar} className="text-gray-400 hover:text-gray-600">
+          <h3 id={tituloId} className="font-bold text-gray-900 text-[15px]">Cambiar contraseña</h3>
+          <button type="button" onClick={cerrar} aria-label="Cerrar" className="text-gray-400 hover:text-gray-600">
             <X size={18} />
           </button>
         </div>
@@ -111,6 +131,7 @@ export const CambiarContrasenaModal: React.FC<Props> = ({ open, onClose }) => {
           </button>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
