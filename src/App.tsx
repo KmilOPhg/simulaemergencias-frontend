@@ -34,6 +34,10 @@ const ResultadosPage = lazy(() =>
 const EstudiantesPage = lazy(() =>
   import("./pages/estudiantes/EstudiantesPage").then((m) => ({ default: m.EstudiantesPage }))
 );
+const PanelPage = lazy(() => import("./pages/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
+const ResultadosGrupoPage = lazy(() =>
+  import("./pages/resultados/ResultadosGrupoPage").then((m) => ({ default: m.ResultadosGrupoPage }))
+);
 
 const PageLoader: React.FC = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
@@ -114,6 +118,14 @@ const App: React.FC = () => {
               PERMISOS.VERIFICACIONES_REGISTRAR,
               PERMISOS.VERIFICACIONES_CONSULTAR,
             ])}
+          />
+          <Route
+            path="/panel"
+            element={rutaProtegida(<PanelPage />, PERMISOS.VERIFICACIONES_CONSULTAR)}
+          />
+          <Route
+            path="/resultados-grupo"
+            element={rutaProtegida(<ResultadosGrupoPage />, PERMISOS.VERIFICACIONES_CONSULTAR)}
           />
           <Route
             path="/recursos"

@@ -6,16 +6,16 @@ import { PageHeader } from "../../components/consulta/PageHeader";
 import { Cargando } from "../../components/consulta/Cargando";
 import { EstadoVacio } from "../../components/consulta/EstadoVacio";
 import { EstadoError } from "../../components/consulta/EstadoError";
-import { ConsolidadoGrupos, type ResumenGrupo } from "../../components/consulta/ConsolidadoGrupos";
+import { ConsolidadoGrupos } from "../../components/consulta/ConsolidadoGrupos";
 import { EjerciciosService } from "../../services/ejercicios.service";
-import { EstudiantesService } from "../../services/estudiantes.service";
-import { VerificacionesService } from "../../services/verificaciones.service";
+import { ResultadosService } from "../../services/resultados.service";
 import { extractErrorMessage } from "../../utils/extractErrorMessage";
 import { formatearFechaLarga } from "../../utils/formato";
 import { etiquetaEscenario } from "../../constants/escenarios.constants";
 import { useAuth } from "../../hooks/useAuth";
 import { PERMISOS } from "../../constants/permisos.constants";
 import type { EjercicioDetalle } from "../../types/ejercicio.types";
+import type { ConsolidadoEjercicio } from "../../types/consolidado.types";
 
 export const DetalleEjercicioPage: React.FC = () => {
   const { id = "" } = useParams();
@@ -24,7 +24,7 @@ export const DetalleEjercicioPage: React.FC = () => {
   const puedeVerificar = tienePermiso(PERMISOS.VERIFICACIONES_REGISTRAR);
   const puedeConsultarVerificaciones = tienePermiso(PERMISOS.VERIFICACIONES_CONSULTAR);
   const [ejercicio, setEjercicio] = useState<EjercicioDetalle | null>(null);
-  const [resumen, setResumen] = useState<ResumenGrupo[]>([]);
+  const [consolidado, setConsolidado] = useState<ConsolidadoEjercicio | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [noEncontrado, setNoEncontrado] = useState(false);
@@ -43,22 +43,7 @@ export const DetalleEjercicioPage: React.FC = () => {
       try {
         const detalle = await EjerciciosService.obtener(ejercicioId);
         setEjercicio(detalle);
-
-        const verificaciones = puedeConsultarVerificaciones
-          ? await VerificacionesService.listarTodas(ejercicioId)
-          : [];
-        const idsVerificados = new Set(verificaciones.map((item) => item.estudiante.id));
-
-        const gruposResumen: ResumenGrupo[] = [];
-        for (const seleccion of detalle.grupos) {
-          const listado = await EstudiantesService.listarPorGrupo(seleccion.grupo.id, 1, 100);
-          gruposResumen.push({
-            grupo: seleccion.grupo,
-            total: listado.total,
-            verificados: listado.datos.filter((estudiante) => idsVerificados.has(estudiante.id)).length,
-          });
-        }
-        setResumen(gruposResumen);
+        setConsolidado(puedeConsultarVerificaciones ? await ResultadosService.consolidado(ejercicioId) : null);
       } catch (err) {
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (status === 404) {
@@ -186,7 +171,11 @@ export const DetalleEjercicioPage: React.FC = () => {
           />
         </section>
       ) : puedeConsultarVerificaciones ? (
-        <ConsolidadoGrupos grupos={resumen} />
+        <ConsolidadoGrupos
+          grupos={consolidado?.grupos ?? []}
+          resumen={consolidado?.resumen}
+          nota={consolidado?.nota}
+        />
       ) : (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-brand-dark mb-3">Grupos seleccionados</h2>

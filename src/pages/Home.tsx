@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ClipboardCheck, Shield, Users } from "lucide-react";
+import { BarChart3, ClipboardCheck, LayoutDashboard, Shield, Users } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { ConsultaShell } from "../components/consulta/ConsultaShell";
 import { PageHeader } from "../components/consulta/PageHeader";
@@ -60,6 +60,36 @@ export const Home: React.FC = () => {
             <div>
               <p className="font-semibold text-brand-dark">Verificación</p>
               <p className="text-sm text-slate-500 mt-1">Selecciona un grupo y registra la verificación por código.</p>
+            </div>
+          </Link>
+        )}
+
+        {tienePermiso(PERMISOS.VERIFICACIONES_CONSULTAR) && (
+          <Link
+            to="/panel"
+            className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-brand hover:shadow-md transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+              <LayoutDashboard size={22} aria-hidden />
+            </div>
+            <div>
+              <p className="font-semibold text-brand-dark">Panel del ejercicio</p>
+              <p className="text-sm text-slate-500 mt-1">Consulta verificados y pendientes por grupo, sin leer un pendiente como ausencia.</p>
+            </div>
+          </Link>
+        )}
+
+        {tienePermiso(PERMISOS.VERIFICACIONES_CONSULTAR) && (
+          <Link
+            to="/resultados-grupo"
+            className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-brand hover:shadow-md transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+              <BarChart3 size={22} aria-hidden />
+            </div>
+            <div>
+              <p className="font-semibold text-brand-dark">Resultados por grupo</p>
+              <p className="text-sm text-slate-500 mt-1">Revisa el avance del registro en los ejercicios anteriores.</p>
             </div>
           </Link>
         )}

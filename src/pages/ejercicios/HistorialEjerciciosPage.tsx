@@ -7,13 +7,13 @@ import { Cargando } from "../../components/consulta/Cargando";
 import { EstadoVacio } from "../../components/consulta/EstadoVacio";
 import { EstadoError } from "../../components/consulta/EstadoError";
 import { PaginacionSimple } from "../../components/PaginacionSimple";
-import { EjerciciosService } from "../../services/ejercicios.service";
+import { ResultadosService } from "../../services/resultados.service";
 import { extractErrorMessage } from "../../utils/extractErrorMessage";
 import { formatearFechaCorta } from "../../utils/formato";
 import { TIPOS_ESCENARIO, etiquetaEscenario, type TipoEscenario } from "../../constants/escenarios.constants";
 import { useAuth } from "../../hooks/useAuth";
 import { PERMISOS } from "../../constants/permisos.constants";
-import type { Ejercicio } from "../../types/ejercicio.types";
+import type { EjercicioHistorial } from "../../types/consolidado.types";
 
 const LIMITE = 20;
 const selectClass =
@@ -23,7 +23,7 @@ export const HistorialEjerciciosPage: React.FC = () => {
   const { tienePermiso } = useAuth();
   const puedeCrear = tienePermiso(PERMISOS.EJERCICIOS_CREAR);
   const puedeVerificar = tienePermiso(PERMISOS.VERIFICACIONES_REGISTRAR);
-  const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
+  const [ejercicios, setEjercicios] = useState<EjercicioHistorial[]>([]);
   const [pagina, setPagina] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [total, setTotal] = useState(0);
@@ -36,7 +36,7 @@ export const HistorialEjerciciosPage: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      const resultado = await EjerciciosService.listar(paginaCargar, LIMITE, {
+      const resultado = await ResultadosService.historial(paginaCargar, LIMITE, {
         tipoEscenario: tipo,
         fecha: dia,
       });
@@ -59,7 +59,7 @@ export const HistorialEjerciciosPage: React.FC = () => {
     <ConsultaShell>
       <PageHeader
         title="Historial de ejercicios"
-        description="Consulta los ejercicios registrados y abre el detalle de cada uno."
+        description="Consulta los ejercicios anteriores y el avance guardado de cada uno. Esta consulta no modifica los registros."
         actions={
           puedeCrear ? (
             <Link
@@ -150,7 +150,8 @@ export const HistorialEjerciciosPage: React.FC = () => {
                 <li key={ejercicio.id} className="px-4 py-4">
                   <p className="font-semibold text-brand-dark">{ejercicio.nombre}</p>
                   <p className="text-[12px] text-slate-400 mb-1">
-                    {formatearFechaCorta(ejercicio.fecha)} · {etiquetaEscenario(ejercicio.tipoEscenario)}
+                    {formatearFechaCorta(ejercicio.fecha)} · {etiquetaEscenario(ejercicio.tipoEscenario)} ·{" "}
+                    {ejercicio.resumen.verificados} verificados · {ejercicio.resumen.pendientes} pendientes
                   </p>
                   <div className="flex flex-wrap gap-3">
                     <Link to={`/ejercicios/${ejercicio.id}`} className="text-sm font-medium text-brand">
@@ -182,6 +183,9 @@ export const HistorialEjerciciosPage: React.FC = () => {
                     <th scope="col" className="px-3 py-3 font-medium">
                       Registrado por
                     </th>
+                    <th scope="col" className="px-3 py-3 font-medium">
+                      Registro
+                    </th>
                     <th scope="col" className="px-5 py-3 font-medium text-right">
                       Acción
                     </th>
@@ -199,6 +203,11 @@ export const HistorialEjerciciosPage: React.FC = () => {
                       <td className="px-3 py-4 text-slate-700">{ejercicio.nombre}</td>
                       <td className="px-3 py-4 text-slate-700">{etiquetaEscenario(ejercicio.tipoEscenario)}</td>
                       <td className="px-3 py-4 text-slate-600">{ejercicio.registradoPor.nombre}</td>
+                      <td className="px-3 py-4 text-slate-600">
+                        {ejercicio.gruposSeleccionados === 0
+                          ? "Sin grupo"
+                          : `${ejercicio.resumen.verificados} verificados · ${ejercicio.resumen.pendientes} pendientes`}
+                      </td>
                       <td className="px-5 py-4 text-right space-x-2">
                         <Link
                           to={`/ejercicios/${ejercicio.id}`}

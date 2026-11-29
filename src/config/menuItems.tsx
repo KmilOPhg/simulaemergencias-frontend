@@ -1,5 +1,5 @@
 import React from "react";
-import { ClipboardCheck, Home, Shield, Users } from "lucide-react";
+import { BarChart3, ClipboardCheck, Home, LayoutDashboard, Shield, Users } from "lucide-react";
 import { PERMISOS } from "../constants/permisos.constants";
 
 export interface MenuItem {
@@ -51,6 +51,20 @@ export const menuConfig: MenuCategory[] = [
           PERMISOS.VERIFICACIONES_CONSULTAR,
         ],
         icon: <ClipboardCheck size={18} aria-hidden />,
+      },
+      {
+        id: "panel",
+        label: "Panel",
+        path: "/panel",
+        permiso: PERMISOS.VERIFICACIONES_CONSULTAR,
+        icon: <LayoutDashboard size={18} aria-hidden />,
+      },
+      {
+        id: "resultados-grupo",
+        label: "Resultados",
+        path: "/resultados-grupo",
+        permiso: PERMISOS.VERIFICACIONES_CONSULTAR,
+        icon: <BarChart3 size={18} aria-hidden />,
       },
     ],
   },
